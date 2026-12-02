@@ -1,9 +1,9 @@
 ### O que o projeto faz
 
-API de orçamento pessoal controlada por voz. A pessoa envia um áudio ("gastei 35 reais no almoço hoje"), a API transcreve o áudio, o modelo de IA escolhe qual caso de uso executar (registrar, listar, excluir ou resumir transações), o caso de uso grava/consulta o banco e a resposta final volta em áudio MP3.
+API de orçamento pessoal controlada por voz. A pessoa envia um áudio ("gastei 35 reais no almoço hoje"), a API transcreve o áudio, o modelo de IA escolhe qual caso de uso executar (registrar, listar, excluir ou resumir transações), o caso de uso grava/consulta o banco e a resposta final volta em áudio WAV.
 
 ```
-áudio ──► TranscriptionModel ──► ChatClient + @Tool (casos de uso) ──► TextToSpeechModel ──► MP3
+áudio ──► TranscriptionModel ──► ChatClient + @Tool (casos de uso) ──► TextToSpeechModel ──► WAV
                                           │
                                           ▼
                                TransactionRepository (JPA/H2)
@@ -19,21 +19,21 @@ Arquitetura em camadas (o modelo só alcança o domínio através dos casos de u
 
 ### Tecnologias
 
-Java 17 · Spring Boot 3.5 · Spring AI 1.1 (OpenAI: `gpt-4o-mini`, `whisper-1`, `tts-1`) · Spring Data JPA · H2 · JUnit 5 / Mockito / MockMvc · Maven Wrapper.
+Java 17 · Spring Boot 3.5 · Spring AI 1.1 (Google Gemini: `gemini-2.5-flash` para chat e transcrição, `gemini-2.5-flash-preview-tts` para voz) · Spring Data JPA · H2 · JUnit 5 / Mockito / MockMvc · Maven Wrapper.
 
 ### Como executar
 
-Pré-requisitos: JDK 17+ e uma chave da OpenAI (não é preciso instalar o Maven).
+Pré-requisitos: JDK 17+ e uma chave da API do Gemini (gere em https://aistudio.google.com/apikey) (não é preciso instalar o Maven).
 
 ```powershell
 # Windows (PowerShell)
-$env:OPENAI_API_KEY = "sk-..."
+$env:GEMINI_API_KEY = "sua-chave"
 .\mvnw.cmd spring-boot:run
 ```
 
 ```bash
 # Linux / macOS
-export OPENAI_API_KEY=sk-...
+export GEMINI_API_KEY=sua-chave
 ./mvnw spring-boot:run
 ```
 
@@ -43,9 +43,9 @@ A API sobe em `http://localhost:8080`. O console do H2 fica em `/h2-console` (JD
 
 | Método | Rota | Descrição |
 |---|---|---|
-| POST | `/ai/voice` | multipart `audio` (mp3, m4a, wav, webm…) → resposta em `audio/mpeg`; cabeçalhos `X-Transcription` e `X-Answer` (URL-encoded) |
+| POST | `/ai/voice` | multipart `audio` (mp3, m4a, wav, webm…) → resposta em `audio/wav`; cabeçalhos `X-Transcription` e `X-Answer` (URL-encoded) |
 | POST | `/ai/chat` | `{"message": "..."}` → `{"answer": "..."}` — mesmo fluxo de tool calling, sem áudio |
-| POST | `/ai/speech` | `{"message": "..."}` → texto convertido em MP3 |
+| POST | `/ai/speech` | `{"message": "..."}` → texto convertido em WAV |
 | POST | `/transactions` | cria transação |
 | GET | `/transactions?from=&to=&type=` | lista por período (padrão: mês atual) e tipo |
 | GET | `/transactions/balance?from=&to=` | receitas, despesas, saldo e despesas por categoria |
@@ -55,7 +55,7 @@ A API sobe em `http://localhost:8080`. O console do H2 fica em `/h2-console` (JD
 
 ```bash
 # 1. Comando de voz (grave um áudio, ex.: "recebi 5 mil de salário hoje")
-curl -X POST http://localhost:8080/ai/voice -F "audio=@comando.mp3" -D - -o resposta.mp3
+curl -X POST http://localhost:8080/ai/voice -F "audio=@comando.mp3" -D - -o resposta.wav
 
 # 2. Mesmo fluxo por texto
 curl -X POST http://localhost:8080/ai/chat -H "Content-Type: application/json" \
@@ -68,7 +68,7 @@ curl http://localhost:8080/transactions
 curl http://localhost:8080/transactions/balance
 ```
 
-Testes automatizados (não precisam de chave da OpenAI, os modelos são mockados):
+Testes automatizados (não precisam de chave do Gemini, os modelos são mockados):
 
 ```bash
 ./mvnw test
@@ -90,5 +90,5 @@ Cobrem os casos de uso, os endpoints REST, o fluxo completo de voz (transcriçã
 
 - Integrar IA sem furar a arquitetura: os mesmos casos de uso servem ao REST e ao modelo, via `@Tool`, então regras de negócio e validações valem para os dois caminhos.
 - Descrições de `@Tool`/`@ToolParam` e o prompt de sistema são parte do "contrato" com o modelo e influenciam diretamente a qualidade das chamadas.
-- `TranscriptionModel` e `TextToSpeechModel` abstraem o provedor; trocar modelo ou voz é só configuração.
+- `TranscriptionModel` e `TextToSpeechModel` abstraem o provedor; como o Spring AI não traz essas implementações para o Gemini, `GeminiTranscriptionModel` e `GeminiTextToSpeechModel` adaptam o SDK do Gemini a essas interfaces, e o resto do código não mudou.
 - Mockar `ChatModel`, `TranscriptionModel` e `TextToSpeechModel` permite testar todo o fluxo sem custo e sem rede.

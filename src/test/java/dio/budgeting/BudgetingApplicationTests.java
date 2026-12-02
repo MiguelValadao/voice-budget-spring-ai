@@ -99,19 +99,19 @@ class BudgetingApplicationTests {
     }
 
     @Test
-    void voiceFlowTranscribesCallsModelWithToolsAndReturnsMp3() throws Exception {
-        byte[] mp3 = {1, 2, 3};
+    void voiceFlowTranscribesCallsModelWithToolsAndReturnsWav() throws Exception {
+        byte[] wav = {1, 2, 3};
         when(transcriptionModel.transcribe(any(Resource.class))).thenReturn("I spent 30 on lunch today");
         when(chatModel.getDefaultOptions()).thenReturn(ToolCallingChatOptions.builder().build());
         when(chatModel.call(any(Prompt.class))).thenReturn(
                 new ChatResponse(List.of(new Generation(new AssistantMessage("Done, lunch registered.")))));
-        when(textToSpeechModel.call(anyString())).thenReturn(mp3);
+        when(textToSpeechModel.call(anyString())).thenReturn(wav);
 
         mvc.perform(multipart("/ai/voice")
                         .file(new MockMultipartFile("audio", "command.m4a", "audio/mp4", new byte[]{9, 9})))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType("audio/mpeg"))
-                .andExpect(content().bytes(mp3))
+                .andExpect(content().contentType("audio/wav"))
+                .andExpect(content().bytes(wav))
                 .andExpect(header().string("X-Transcription", "I+spent+30+on+lunch+today"))
                 .andExpect(header().string("X-Answer", "Done%2C+lunch+registered."));
 

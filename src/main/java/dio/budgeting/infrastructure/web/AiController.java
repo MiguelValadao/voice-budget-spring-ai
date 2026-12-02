@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 @RequestMapping("/ai")
 public class AiController {
 
-    static final MediaType AUDIO_MPEG = MediaType.parseMediaType("audio/mpeg");
+    static final MediaType AUDIO_WAV = MediaType.parseMediaType("audio/wav");
 
     private final VoiceAssistant assistant;
 
@@ -31,18 +31,18 @@ public class AiController {
     }
 
     /**
-     * Voice command endpoint: receives an audio file and returns the spoken answer as MP3.
+     * Voice command endpoint: receives an audio file and returns the spoken answer as WAV.
      * The transcription and text answer are also returned (URL-encoded) in response headers.
      */
-    @PostMapping(value = "/voice", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = "audio/mpeg")
+    @PostMapping(value = "/voice", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = "audio/wav")
     public ResponseEntity<byte[]> voice(@RequestParam("audio") MultipartFile audio) throws IOException {
         if (audio.isEmpty()) {
             throw new IllegalArgumentException("Audio file is empty");
         }
         VoiceReply reply = assistant.handle(toResource(audio));
         return ResponseEntity.ok()
-                .contentType(AUDIO_MPEG)
-                .header("Content-Disposition", "inline; filename=\"answer.mp3\"")
+                .contentType(AUDIO_WAV)
+                .header("Content-Disposition", "inline; filename=\"answer.wav\"")
                 .header("X-Transcription", encode(reply.transcription()))
                 .header("X-Answer", encode(reply.answer()))
                 .body(reply.audio());
@@ -54,14 +54,14 @@ public class AiController {
         return new ChatResponse(assistant.ask(request.message()));
     }
 
-    /** Converts a text into MP3 speech. */
-    @PostMapping(value = "/speech", produces = "audio/mpeg")
+    /** Converts a text into WAV speech. */
+    @PostMapping(value = "/speech", produces = "audio/wav")
     public ResponseEntity<byte[]> speech(@Valid @RequestBody ChatRequest request) {
-        return ResponseEntity.ok().contentType(AUDIO_MPEG).body(assistant.speak(request.message()));
+        return ResponseEntity.ok().contentType(AUDIO_WAV).body(assistant.speak(request.message()));
     }
 
     private static ByteArrayResource toResource(MultipartFile file) throws IOException {
-        // The transcription API infers the audio format from the file name, so it must be preserved.
+        // The transcription model infers the audio format from the file name, so it must be preserved.
         String filename = file.getOriginalFilename() == null || file.getOriginalFilename().isBlank()
                 ? "audio.mp3" : file.getOriginalFilename();
         return new ByteArrayResource(file.getBytes()) {

@@ -26,7 +26,7 @@ public class VoiceAssistant {
         this.textToSpeechModel = textToSpeechModel;
     }
 
-    /** Full flow: audio in, MP3 out. */
+    /** Full flow: audio in, WAV out. */
     public VoiceReply handle(Resource audio) {
         String transcription = transcribe(audio);
         String answer = ask(transcription);
